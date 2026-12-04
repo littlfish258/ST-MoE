@@ -373,11 +373,11 @@ class ModularityMoEGIN(nn.Module):
             tri_list.append(x_tri)
         tri_feat = torch.stack(tri_list, dim=1)              # (B, T, tri_dim)
 
-        # ---- 2) tri 压到 H 维（共享）----
+
         tri_emb = self.tri_proj(rearrange(tri_feat, 'b t d -> (b t) d'))  # (B*T, H)
         tri_emb = rearrange(tri_emb, '(b t) h -> b t h', b=B, t=T)        # (B, T, H)
 
-        # ---- 3) 广播到每个子网 token，并做门控融合 ----
+
         tri_emb = tri_emb.unsqueeze(1).expand(-1, E, -1, -1)              # (B, E, T, H)
 
         z = torch.cat([M_last, tri_emb], dim=-1)                          # (B, E, T, 2H)
@@ -453,13 +453,11 @@ class STMoE(BaseModel):
                 time_seires: torch.tensor,
                 d_final_pearson: torch.tensor,
                 node_feature: torch.tensor):
-        bz, _, _, = node_feature.shape  
-        node_feature = node_feature.cuda()
-        a = d_final_pearson.cuda()  # (B,T,N,N)
+        a = d_final_pearson.to(self.predict[0].weight.device) 
         v = a
-        x = self.m_ex(a=a, v=v)      # (B,2)
-        state_repr, state_assignments = self.s_ex(x) #x变成了8*8*128的形式 8个样本 8个窗口
-        logits = self.predict(state_repr) # state_repr成了8*6*128
+        x = self.m_ex(a=a, v=v)     
+        state_repr, state_assignments = self.s_ex(x) 
+        logits = self.predict(state_repr)
         return logits
 
 
